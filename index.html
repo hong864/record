@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Journal</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fafaf8;
+    --bg2: #f2f1ee;
+    --bg3: #e8e7e3;
+    --text: #1a1a18;
+    --text2: #6b6b67;
+    --text3: #9b9b96;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --success: #2d7d52;
+    --accent: #1a1a18;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --bg2: #242422;
+      --bg3: #2e2e2b;
+      --text: #f0efe9;
+      --text2: #9b9b96;
+      --text3: #6b6b67;
+      --border: rgba(255,255,255,0.1);
+      --border2: rgba(255,255,255,0.18);
+      --success: #4ade80;
+      --accent: #f0efe9;
+    }
+  }
+  body {
+    font-family: -apple-system, 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 720px; margin: 0 auto; }
+  .header {
+    display: flex; align-items: baseline; gap: 12px;
+    margin-bottom: 2rem; flex-wrap: wrap;
+  }
+  h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+  .date-badge {
+    font-size: 13px; color: var(--text2);
+    background: var(--bg2); padding: 4px 10px;
+    border-radius: var(--radius); border: 0.5px solid var(--border);
+  }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; }
+  .btn-ghost {
+    font-size: 12px; padding: 6px 12px;
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    background: var(--bg); color: var(--text2); cursor: pointer;
+    font-family: inherit; transition: background 0.15s;
+  }
+  .btn-ghost:hover { background: var(--bg2); color: var(--text); }
+
+  /* API Key Setup */
+  .api-setup {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem; display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap;
+  }
+  .api-setup label { font-size: 12px; color: var(--text2); white-space: nowrap; }
+  .api-setup input {
+    flex: 1; min-width: 200px; background: var(--bg);
+    border: 0.5px solid var(--border2); border-radius: var(--radius);
+    padding: 6px 10px; font-size: 13px; color: var(--text);
+    font-family: monospace; outline: none;
+  }
+  .api-setup input:focus { border-color: var(--border2); }
+  .api-setup .api-save { font-size: 12px; padding: 6px 14px; }
+  .api-saved { font-size: 11px; color: var(--success); white-space: nowrap; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 0; flex-wrap: wrap;
+    border-bottom: 0.5px solid var(--border); margin-bottom: 1.5rem;
+  }
+  .tab-btn {
+    font-size: 12px; padding: 8px 14px;
+    border: none; background: none;
+    color: var(--text2); cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -0.5px;
+    font-family: inherit; transition: all 0.12s; white-space: nowrap;
+  }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* Sections */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* Fields */
+  .field-group { margin-bottom: 1.25rem; }
+  .field-label {
+    font-size: 11px; color: var(--text2);
+    letter-spacing: 0.05em; text-transform: uppercase;
+    margin-bottom: 6px; font-weight: 500;
+  }
+  textarea, input[type=text] {
+    width: 100%; background: var(--bg2);
+    border: 0.5px solid var(--border); border-radius: var(--radius);
+    padding: 10px 12px; font-size: 14px;
+    font-family: inherit; color: var(--text);
+    resize: vertical; line-height: 1.7; outline: none;
+    transition: border-color 0.12s;
+  }
+  textarea:focus, input[type=text]:focus { border-color: var(--border2); background: var(--bg); }
+  input[type=text] { resize: none; }
+
+  /* Market */
+  .fetch-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 16px; font-size: 13px;
+    font-family: inherit; border: 0.5px solid var(--border2);
+    border-radius: var(--radius); background: var(--bg);
+    color: var(--text); cursor: pointer; margin-bottom: 8px;
+    transition: background 0.12s;
+  }
+  .fetch-btn:hover { background: var(--bg2); }
+  .fetch-btn:disabled { opacity: 0.5; cursor: default; }
+  .spinner {
+    display: none; width: 12px; height: 12px;
+    border: 1.5px solid var(--border2);
+    border-top-color: var(--text2);
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  .fetch-btn.loading .spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .fetch-note { font-size: 11px; color: var(--text3); margin-bottom: 1rem; }
+  .market-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px; margin-bottom: 1.25rem;
+  }
+  .market-card {
+    background: var(--bg2); border-radius: var(--radius);
+    border: 0.5px solid var(--border); padding: 10px 12px;
+  }
+  .market-card .m-label { font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+  .market-card input {
+    width: 100%; background: none; border: none;
+    border-bottom: 0.5px solid var(--border);
+    padding: 2px 0; font-size: 14px; font-weight: 500;
+    color: var(--text); font-family: inherit; outline: none;
+    border-radius: 0;
+  }
+  .market-card input:focus { border-bottom-color: var(--border2); }
+
+  /* Lang grid */
+  .lang-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 540px) { .lang-row { grid-template-columns: 1fr; } }
+
+  /* Save bar */
+  .save-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 2rem; padding-top: 1rem;
+    border-top: 0.5px solid var(--border);
+  }
+  .save-btn {
+    padding: 9px 24px; font-size: 13px; font-family: inherit;
+    border: none; border-radius: var(--radius);
+    background: var(--text); color: var(--bg);
+    cursor: pointer; font-weight: 500; transition: opacity 0.12s;
+  }
+  .save-btn:hover { opacity: 0.8; }
+  .save-status { font-size: 12px; color: var(--text2); }
+  .save-status.saved { color: var(--success); }
+
+  /* History */
+  .history-panel { display: none; }
+  .history-item {
+    padding: 12px 14px; border: 0.5px solid var(--border);
+    border-radius: var(--radius); margin-bottom: 8px;
+    cursor: pointer; transition: background 0.12s;
+  }
+  .history-item:hover { background: var(--bg2); }
+  .h-date { font-size: 13px; font-weight: 500; }
+  .h-preview { font-size: 12px; color: var(--text2); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .no-history { font-size: 13px; color: var(--text2); text-align: center; padding: 3rem; }
+  .viewing-banner {
+    font-size: 12px; color: var(--text2); background: var(--bg2);
+    padding: 6px 12px; border-radius: var(--radius);
+    border: 0.5px solid var(--border); margin-bottom: 1rem;
+    display: none; align-items: center; justify-content: space-between;
+  }
+  .viewing-banner.show { display: flex; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Daily Journal</h1>
+    <span class="date-badge" id="today-badge"></span>
+    <div class="header-actions">
+      <button class="btn-ghost" onclick="goToday()">오늘로</button>
+      <button class="btn-ghost" id="history-toggle" onclick="toggleHistory()">기록 보기</button>
+    </div>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-setup" id="api-setup">
+    <label>Anthropic API Key</label>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off">
+    <button class="btn-ghost api-save" onclick="saveApiKey()">저장</button>
+    <span class="api-saved" id="api-key-status"></span>
+  </div>
+
+  <!-- History Panel -->
+  <div class="history-panel" id="history-panel">
+    <div id="history-list"></div>
+  </div>
+
+  <!-- Journal Form -->
+  <div id="journal-form">
+    <div class="viewing-banner" id="viewing-banner">
+      <span id="viewing-date"></span>
+      <button class="btn-ghost" onclick="goToday()" style="font-size:11px;padding:4px 10px;">오늘로 돌아가기</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('emotion',this)">감정·다짐</button>
+      <button class="tab-btn" onclick="switchTab('market',this)">시사경제</button>
+      <button class="tab-btn" onclick="switchTab('stocks',this)">주식거래</button>
+      <button class="tab-btn" onclick="switchTab('lang',this)">언어</button>
+      <button class="tab-btn" onclick="switchTab('work',this)">업무일지</button>
+      <button class="tab-btn" onclick="switchTab('biz',this)">사업·독서</button>
+      <button class="tab-btn" onclick="switchTab('diary',this)">일기·OOTD</button>
+    </div>
+
+    <!-- 감정·다짐 -->
+    <div class="section active" id="tab-emotion">
+      <div class="field-group">
+        <div class="field-label">#솔직감정</div>
+        <textarea id="emotion" rows="4" placeholder="오늘 솔직한 내 감정은..."></textarea>
+      </div>
+      <div class="field-group">
+        <div class="field-label">#긍정다짐</div>
+        <textarea id="affirmation" rows="3" placeholder="오늘 나에게 하는 다짐..."></textarea>
+      </div>
+      <div class="field-group">
+        <div class="field-label">#모닝일기</div>
+        <textarea id="morning" rows="4" placeholder="아침에 눈 뜨며 드는 생각..."></textarea>
+      </div>
+    </div>
+
+    <!-- 시사경제 -->
+    <div class="section" id="tab-market">
+      <button class="fetch-btn" id="fetch-btn" onclick="fetchMarketData()">
+        <span class="btn-icon">↻</span>
+        <span class="btn-text">실시간 시장 데이터 조회</span>
+        <div class="spinner"></div>
+      </button>
+      <p class="fetch-note">API Key가 저장되어 있어야 실시간 조회가 됩니다. 직접 입력도 가능합니다.</p>
+      <div class="market-grid">
+        <div class="market-card"><div class="m-label">나스닥</div><input id="m-nasdaq" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">S&P 500</div><input id="m-sp500" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">다우</div><input id="m-dow" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">러셀 2,000</div><input id="m-russell" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">유가 (WTI)</div><input id="m-oil" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">미국 금리</div><input id="m-rate" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">달러 인덱스</div><input id="m-dxy" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">환율 (USD/KRW)</div><input id="m-fx" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">금 가격</div><input id="m-gold" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">비트코인</div><input id="m-btc" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">코스피</div><input id="m-kospi" type="text" placeholder="—"></div>
+        <div class="market-card"><div class="m-label">코스닥</div><input id="m-kosdaq" type="text" placeholder="—"></div>
+      </div>
+      <div class="field-group">
+        <div class="field-label">오늘의 시사점</div>
+        <textarea id="market-note" rows="4" placeholder="오늘 시장에서 읽은 흐름, 주목할 뉴스..."></textarea>
+      </div>
+    </div>
+
+    <!-- 주식거래 -->
+    <div class="section" id="tab-stocks">
+      <div class="field-group">
+        <div class="field-label">#주식거래</div>
+        <textarea id="stocks" rows="10" placeholder="종목명 / 매수·매도 / 수량 / 가격 / 이유&#10;예) 삼성전자 매수 10주 @62,000 / 배당 증가 기대"></textarea>
+      </div>
+    </div>
+
+    <!-- 언어 -->
+    <div class="section" id="tab-lang">
+      <div class="lang-row">
+        <div class="field-group">
+          <div class="field-label">#하루영어</div>
+          <textarea id="lang-en" rows="6" placeholder="English phrase..."></textarea>
+        </div>
+        <div class="field-group">
+          <div class="field-label">#하루중국어</div>
+          <textarea id="lang-zh" rows="6" placeholder="今天学的中文..."></textarea>
+        </div>
+        <div class="field-group">
+          <div class="field-label">#하루스페인어</div>
+          <textarea id="lang-es" rows="6" placeholder="Frase del día..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- 업무일지 -->
+    <div class="section" id="tab-work">
+      <div class="field-group">
+        <div class="field-label">#금일업무일지</div>
+        <textarea id="work-today" rows="7" placeholder="오늘 한 일, 완료된 태스크, 이슈..."></textarea>
+      </div>
+      <div class="field-group">
+        <div class="field-label">#명일업무계획</div>
+        <textarea id="work-tomorrow" rows="5" placeholder="내일 해야 할 일, 우선순위..."></textarea>
+      </div>
+    </div>
+
+    <!-- 사업·독서 -->
+    <div class="section" id="tab-biz">
+      <div class="field-group">
+        <div class="field-label">#하루한개사업고도화</div>
+        <textarea id="biz" rows="5" placeholder="오늘 사업 아이디어 하나, 개선점, 리서치 결과..."></textarea>
+      </div>
+      <div class="field-group">
+        <div class="field-label">#독서일지</div>
+        <textarea id="reading" rows="4" placeholder="책 제목 / 읽은 범위 / 인상 깊은 구절..."></textarea>
+      </div>
+      <div class="field-group">
+        <div class="field-label">#시사점</div>
+        <textarea id="insight" rows="4" placeholder="오늘 하루에서 얻은 인사이트..."></textarea>
+      </div>
+    </div>
+
+    <!-- 일기·OOTD -->
+    <div class="section" id="tab-diary">
+      <div class="field-group">
+        <div class="field-label">#ootd</div>
+        <input type="text" id="ootd" placeholder="오늘 입은 옷 기록...">
+      </div>
+      <div class="field-group">
+        <div class="field-label">#일기</div>
+        <textarea id="diary" rows="12" placeholder="오늘 하루를 자유롭게 기록..."></textarea>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <span class="save-status" id="save-status"></span>
+      <button class="save-btn" onclick="saveJournal()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const FIELDS = ['emotion','affirmation','morning','m-nasdaq','m-sp500','m-dow','m-russell','m-oil','m-rate','m-dxy','m-fx','m-gold','m-btc','m-kospi','m-kosdaq','market-note','stocks','lang-en','lang-zh','lang-es','work-today','work-tomorrow','biz','reading','insight','ootd','diary'];
+
+let currentDateKey = '';
+
+function getTodayInfo() {
+  const d = new Date();
+  const yy = String(d.getFullYear()).slice(2);
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  const days = ['일','월','화','수','목','금','토'];
+  return {
+    key: `${yy}.${mm}.${dd}`,
+    label: `${yy}.${mm}.${dd} ${days[d.getDay()]}요일`
+  };
+}
+
+function init() {
+  const today = getTodayInfo();
+  currentDateKey = today.key;
+  document.getElementById('today-badge').textContent = today.label;
+
+  // API key
+  const savedKey = localStorage.getItem('anthropic_api_key');
+  if (savedKey) {
+    document.getElementById('api-key-input').value = savedKey;
+    document.getElementById('api-key-status').textContent = '저장됨';
+  }
+
+  loadEntry(today.key);
+}
+
+function saveApiKey() {
+  const key = document.getElementById('api-key-input').value.trim();
+  if (!key) return;
+  localStorage.setItem('anthropic_api_key', key);
+  document.getElementById('api-key-status').textContent = '저장됨';
+  setTimeout(() => { document.getElementById('api-key-status').textContent = ''; }, 2000);
+}
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+function getEntryKey(dateKey) { return 'journal:' + dateKey; }
+
+function loadEntry(dateKey) {
+  currentDateKey = dateKey;
+  FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const raw = localStorage.getItem(getEntryKey(dateKey));
+  if (raw) {
+    try {
+      const data = JSON.parse(raw);
+      FIELDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && data[id]) el.value = data[id];
+      });
+    } catch(e) {}
+  }
+  const today = getTodayInfo();
+  const banner = document.getElementById('viewing-banner');
+  if (dateKey !== today.key) {
+    banner.classList.add('show');
+    document.getElementById('viewing-date').textContent = dateKey + ' 기록 보는 중';
+  } else {
+    banner.classList.remove('show');
+  }
+}
+
+function saveJournal() {
+  const data = {};
+  FIELDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) data[id] = el.value;
+  });
+  data._saved = new Date().toISOString();
+  localStorage.setItem(getEntryKey(currentDateKey), JSON.stringify(data));
+  const s = document.getElementById('save-status');
+  s.textContent = '저장됨 ' + new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  s.className = 'save-status saved';
+  setTimeout(() => { s.textContent = ''; s.className = 'save-status'; }, 3000);
+}
+
+function goToday() {
+  const today = getTodayInfo();
+  document.getElementById('today-badge').textContent = today.label;
+  loadEntry(today.key);
+  historyOpen = false;
+  document.getElementById('history-panel').style.display = 'none';
+  document.getElementById('journal-form').style.display = 'block';
+  document.getElementById('history-toggle').textContent = '기록 보기';
+}
+
+let historyOpen = false;
+function toggleHistory() {
+  historyOpen = !historyOpen;
+  const panel = document.getElementById('history-panel');
+  const form = document.getElementById('journal-form');
+  if (!historyOpen) {
+    panel.style.display = 'none';
+    form.style.display = 'block';
+    document.getElementById('history-toggle').textContent = '기록 보기';
+    return;
+  }
+  panel.style.display = 'block';
+  form.style.display = 'none';
+  document.getElementById('history-toggle').textContent = '← 돌아가기';
+
+  // collect all journal keys
+  const keys = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('journal:')) keys.push(k);
+  }
+  keys.sort().reverse();
+
+  const list = document.getElementById('history-list');
+  if (keys.length === 0) {
+    list.innerHTML = '<p class="no-history">저장된 일지가 없습니다.</p>';
+    return;
+  }
+  list.innerHTML = '';
+  keys.forEach(k => {
+    try {
+      const data = JSON.parse(localStorage.getItem(k));
+      const dateStr = k.replace('journal:','');
+      const preview = data.diary || data.emotion || data['work-today'] || '—';
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = `<div class="h-date">${dateStr}</div><div class="h-preview">${String(preview).slice(0,80)}</div>`;
+      item.onclick = () => {
+        historyOpen = false;
+        panel.style.display = 'none';
+        form.style.display = 'block';
+        document.getElementById('history-toggle').textContent = '기록 보기';
+        loadEntry(dateStr);
+      };
+      list.appendChild(item);
+    } catch(e) {}
+  });
+}
+
+async function fetchMarketData() {
+  const apiKey = localStorage.getItem('anthropic_api_key');
+  if (!apiKey) {
+    alert('먼저 Anthropic API Key를 입력하고 저장해주세요.');
+    return;
+  }
+  const btn = document.getElementById('fetch-btn');
+  const btnText = btn.querySelector('.btn-text');
+  const btnIcon = btn.querySelector('.btn-icon');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  btnIcon.style.display = 'none';
+  btnText.textContent = '조회 중...';
+
+  const today = getTodayInfo();
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        system: `You are a financial data assistant. Search the web and return ONLY a raw JSON object with no markdown, no backticks, no explanation. Keys must be exactly:
+{"nasdaq":"","sp500":"","dow":"","russell":"","oil":"","rate":"","dxy":"","fx":"","gold":"","btc":"","kospi":"","kosdaq":""}
+Format values concisely like "19,234 (+0.5%)" or "1,385원". If unavailable, use "—".`,
+        messages: [{ role: 'user', content: `Today is ${today.label}. Search for the latest real-time values for: NASDAQ, S&P 500, Dow Jones, Russell 2000, WTI oil price, US federal funds rate, US Dollar Index (DXY), USD/KRW exchange rate, gold price (USD/oz), Bitcoin price (USD), KOSPI, KOSDAQ. Return as JSON only.` }]
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error?.message || 'API 오류');
+    }
+
+    const data = await resp.json();
+    let raw = '';
+    for (const block of (data.content || [])) {
+      if (block.type === 'text') raw += block.text;
+    }
+    raw = raw.replace(/```json|```/g,'').trim();
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start === -1 || end === -1) throw new Error('JSON 파싱 실패');
+
+    const parsed = JSON.parse(raw.slice(start, end+1));
+    const map = {
+      nasdaq:'m-nasdaq', sp500:'m-sp500', dow:'m-dow', russell:'m-russell',
+      oil:'m-oil', rate:'m-rate', dxy:'m-dxy', fx:'m-fx',
+      gold:'m-gold', btc:'m-btc', kospi:'m-kospi', kosdaq:'m-kosdaq'
+    };
+    Object.entries(map).forEach(([k, id]) => {
+      if (parsed[k] && parsed[k] !== '—') document.getElementById(id).value = parsed[k];
+    });
+    btnText.textContent = '조회 완료';
+    setTimeout(() => { btnText.textContent = '실시간 시장 데이터 조회'; }, 3000);
+  } catch(e) {
+    alert('조회 실패: ' + e.message + '\nAPI Key를 확인하거나 직접 입력해주세요.');
+    btnText.textContent = '실시간 시장 데이터 조회';
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    btnIcon.style.display = '';
+  }
+}
+
+// Auto-save on input (debounced)
+let autoSaveTimer;
+document.addEventListener('input', (e) => {
+  if (FIELDS.includes(e.target.id)) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      saveJournal();
+    }, 1500);
+  }
+});
+
+// Keyboard shortcut: Cmd/Ctrl+S
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+    e.preventDefault();
+    saveJournal();
+  }
+});
+
+init();
+</script>
+</body>
+</html>
